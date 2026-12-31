@@ -35,12 +35,8 @@
 
     <form id="chatForm" class="composer">
       <label for="fileInput" class="file-button">📎 Joindre un fichier</label>
-      <input
-        id="fileInput"
-        type="file"
-        multiple
-        accept=".js,.ts,.html,.css,.json,.py,.java,.c,.cpp,.swift,.txt,.md,.zip,.ipa"
-      >
+      <input id="fileInput" type="file" multiple accept="*/*">
+      
       <div id="fileName">Aucun fichier sélectionné</div>
 
       <textarea
