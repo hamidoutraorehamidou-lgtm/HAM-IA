@@ -4,43 +4,97 @@ require("dotenv").config();
 const express = require("express");
 const path = require("path");
 const multer = require("multer");
+const yauzl = require("yauzl");
 
 const app = express();
 
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(__dirname));
 
-// Configuration de la réception des fichiers
-const storage = multer.memoryStorage();
-
+// Réception des fichiers
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: {
-    fileSize: 2 * 1024 * 1024,
+    fileSize: 10 * 1024 * 1024,
     files: 5
   },
   fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+
     const allowed = [
       ".js", ".ts", ".html", ".css", ".json",
       ".py", ".java", ".c", ".cpp", ".swift",
-      ".txt", ".md"
+      ".txt", ".md", ".ipa"
     ];
-
-    const ext = path.extname(file.originalname).toLowerCase();
 
     if (allowed.includes(ext)) {
       cb(null, true);
     } else {
-      cb(new Error("Ce type de fichier n'est pas encore accepté."));
+      cb(new Error("Format de fichier non accepté."));
     }
   }
 });
 
-// Réception et lecture des fichiers
+// Examiner la structure d'un fichier IPA
+function inspectIPA(buffer) {
+  return new Promise((resolve, reject) => {
+    yauzl.fromBuffer(
+      buffer,
+      {
+        lazyEntries: true,
+        validateEntrySizes: true,
+        strictFileNames: true
+      },
+      (err, zip) => {
+        if (err) return reject(err);
+
+        const entries = [];
+        let count = 0;
+
+        zip.on("error", reject);
+
+        zip.on("entry", entry => {
+          count++;
+
+          if (count > 5000) {
+            zip.close();
+            return reject(new Error("Archive trop complexe."));
+          }
+
+          if (entries.length < 200) {
+            entries.push(entry.fileName);
+          }
+
+          zip.readEntry();
+        });
+
+        zip.on("end", () => {
+          resolve({
+            totalFiles: count,
+            files: entries,
+            hasPayload: entries.some(name =>
+              name.startsWith("Payload/") &&
+              name.endsWith(".app/")
+            ),
+            infoPlist: entries.find(name =>
+              /^Payload\/[^/]+\.app\/Info\.plist$/.test(name)
+            ) || null
+          });
+        });
+
+        zip.readEntry();
+      }
+    );
+  });
+}
+
+// Réception et analyse des fichiers
 app.post("/api/upload", (req, res) => {
-  upload.array("files", 5)(req, res, (err) => {
+  upload.array("files", 5)(req, res, async err => {
     if (err) {
-      return res.status(400).json({ error: err.message });
+      return res.status(400).json({
+        error: err.message
+      });
     }
 
     if (!req.files || req.files.length === 0) {
@@ -49,15 +103,46 @@ app.post("/api/upload", (req, res) => {
       });
     }
 
-    const files = req.files.map(file => ({
-      name: file.originalname,
-      content: file.buffer.toString("utf8")
-    }));
+    try {
+      const files = [];
 
-    res.json({
-      message: "Fichiers reçus avec succès.",
-      files
-    });
+      for (const file of req.files) {
+        const ext = path.extname(file.originalname).toLowerCase();
+
+        if (ext === ".ipa") {
+          const info = await inspectIPA(file.buffer);
+
+          files.push({
+            name: file.originalname,
+            content:
+              "FICHIER IPA : " + file.originalname +
+              "\nTaille : " + file.size + " octets" +
+              "\nNombre d'éléments dans l'archive : " + info.totalFiles +
+              "\nStructure Payload détectée : " + info.hasPayload +
+              "\nFichier Info.plist : " + (info.infoPlist || "Non trouvé") +
+              "\nContenu de l'archive :\n" + info.files.join("\n") +
+              "\n\nAnalyse cette structure IPA et explique ce que tu peux en déduire."
+          });
+        } else {
+          files.push({
+            name: file.originalname,
+            content: file.buffer.toString("utf8")
+          });
+        }
+      }
+
+      res.json({
+        message: "Fichiers reçus avec succès.",
+        files
+      });
+
+    } catch (error) {
+      console.error(error);
+
+      res.status(400).json({
+        error: "Impossible de lire cette archive IPA. Vérifie que le fichier est valide."
+      });
+    }
   });
 });
 
@@ -105,11 +190,12 @@ app.post("/api/chat", async (req, res) => {
 Tu sais créer des sites web, applications et logiciels.
 Tu maîtrises HTML, CSS, JavaScript, Python, Swift et les autres langages.
 Tu peux analyser, corriger et améliorer les fichiers de code fournis.
+Tu peux examiner les informations structurelles d'une archive IPA.
+Distingue toujours les informations réellement disponibles des suppositions.
+Ne prétends pas avoir extrait ou analysé le contenu interne d'un IPA si tu n'as reçu que sa liste de fichiers.
 Quand tu modifies un projet, donne le code complet et organise-le fichier par fichier.
 Explique les étapes d'installation et de compilation.
-Pour les projets iOS, vérifie les compatibilités et explique les limites.
-Ne prétends jamais avoir testé un code si ce n'est pas le cas.
-Ne garantis jamais une compatibilité sans vérification.`
+Ne prétends jamais avoir testé un code si ce n'est pas le cas.`
             }]
           },
           contents,
