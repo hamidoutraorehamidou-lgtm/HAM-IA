@@ -10,7 +10,13 @@
 <body>
   <main class="app">
     <header class="top">
-      <div class="brand"><div class="logo">H</div><div><strong>HAM AI</strong><small>Assistant développeur</small></div></div>
+      <div class="brand">
+        <div class="logo">H</div>
+        <div>
+          <strong>HAM AI</strong>
+          <small>Assistant développeur</small>
+        </div>
+      </div>
       <span class="status"><i></i> Assistant prêt</span>
     </header>
 
@@ -19,23 +25,40 @@
       <h1>Qu'est-ce qu'on <span>construit</span> aujourd'hui ?</h1>
       <p>Décris ton idée en français. HAM AI t'aide à écrire ton code, comprendre les erreurs et créer tes projets.</p>
       <div class="examples">
-        <button class="example">Crée un site de vente moderne</button>
-        <button class="example">Écris un jeu simple en JavaScript</button>
-        <button class="example">Corrige mon code Python</button>
+        <button class="example" type="button">Crée un site de vente moderne</button>
+        <button class="example" type="button">Écris un jeu simple en JavaScript</button>
+        <button class="example" type="button">Corrige mon code Python</button>
       </div>
     </section>
 
     <section id="conversation" class="conversation" aria-live="polite"></section>
 
     <form id="chatForm" class="composer">
-      <textarea id="prompt" rows="1" placeholder="Décris le code ou le projet que tu veux créer..." required></textarea>
+      <label for="fileInput" class="file-button">📎 Joindre un fichier</label>
+      <input
+        id="fileInput"
+        type="file"
+        multiple
+        accept=".js,.ts,.html,.css,.json,.py,.java,.c,.cpp,.swift,.txt,.md,.zip,.ipa"
+      >
+      <div id="fileName">Aucun fichier sélectionné</div>
+
+      <textarea
+        id="prompt"
+        rows="1"
+        placeholder="Décris le code ou le projet que tu veux créer..."
+        required
+      ></textarea>
+
       <div class="composer-bottom">
         <span>HAM AI peut faire des erreurs : vérifie le code avant utilisation.</span>
         <button id="send" type="submit">Envoyer <b>↑</b></button>
       </div>
     </form>
+
     <footer>HAM AI · Créé pour programmer en français</footer>
   </main>
+
   <script src="/app.js"></script>
 </body>
 </html>
